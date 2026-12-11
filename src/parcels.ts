@@ -1,23 +1,21 @@
-// Découpage de Paris en parcelles carrées d'environ 100 m de côté.
+// Découpage de la France en parcelles carrées d'environ 100 m de côté.
 // Chaque parcelle est une case d'une grille fixe : sa position suffit à l'identifier.
 
 import type { LngLat, LngLatBounds } from '@maplibre/maplibre-react-native';
+import { FRANCE_BBOX, isNearFrance } from './france';
 
 /** Hauteur d'une parcelle en degrés de latitude (≈ 100 m). */
 export const PARCEL_LAT = 0.0009;
 /** Largeur d'une parcelle en degrés de longitude (≈ 100 m à la latitude de Paris). */
 export const PARCEL_LON = 0.00137;
 
-/** Rectangle qui englobe Paris (bois de Boulogne et de Vincennes compris). */
-export const PARIS_BOUNDS = { minLat: 48.815, maxLat: 48.903, minLon: 2.224, maxLon: 2.47 };
-
-/** Zone dans laquelle on peut déplacer la carte (Paris + une marge). */
-export const CAMERA_BOUNDS: LngLatBounds = [2.15, 48.78, 2.55, 48.94];
-
 export const PARIS_CENTER: LngLat = [2.3522, 48.8566];
 export const START_ZOOM = 15;
 /** En dessous de ce zoom, la grille est cachée et on ne peut pas choisir de parcelle. */
 export const GRID_MIN_ZOOM = 14;
+
+/** Zone affichée au démarrage (environ), avant que la carte ne donne la vraie. */
+export const START_BOUNDS: LngLatBounds = [2.33, 48.84, 2.375, 48.873];
 
 export interface Parcel {
   id: string;
@@ -25,15 +23,11 @@ export interface Parcel {
   col: number;
 }
 
-export function isInParis([lon, lat]: LngLat): boolean {
-  const b = PARIS_BOUNDS;
-  return lat >= b.minLat && lat <= b.maxLat && lon >= b.minLon && lon <= b.maxLon;
-}
-
-export function parcelAt(point: LngLat): Parcel | null {
-  if (!isInParis(point)) return null;
-  const row = Math.floor(point[1] / PARCEL_LAT);
-  const col = Math.floor(point[0] / PARCEL_LON);
+/** La parcelle sous un point, si ce point est en France. */
+export function parcelAt([lon, lat]: LngLat): Parcel | null {
+  if (!isNearFrance(lon, lat)) return null;
+  const row = Math.floor(lat / PARCEL_LAT);
+  const col = Math.floor(lon / PARCEL_LON);
   return { id: `${row}:${col}`, row, col };
 }
 
@@ -67,22 +61,38 @@ export function parcelsToGeoJSON(parcels: Parcel[]): GeoJSON.FeatureCollection<G
   return { type: 'FeatureCollection', features: parcels.map(parcelPolygon) };
 }
 
-/** Toutes les lignes de la grille sur Paris, calculées une seule fois. */
-function buildGrid(): GeoJSON.Feature<GeoJSON.MultiLineString> {
-  const b = PARIS_BOUNDS;
-  const firstRow = Math.ceil(b.minLat / PARCEL_LAT);
-  const lastRow = Math.floor(b.maxLat / PARCEL_LAT);
-  const firstCol = Math.ceil(b.minLon / PARCEL_LON);
-  const lastCol = Math.floor(b.maxLon / PARCEL_LON);
-  const south = firstRow * PARCEL_LAT;
-  const north = lastRow * PARCEL_LAT;
-  const west = firstCol * PARCEL_LON;
-  const east = lastCol * PARCEL_LON;
+const EMPTY_LINES: GeoJSON.Feature<GeoJSON.MultiLineString> = {
+  type: 'Feature',
+  properties: {},
+  geometry: { type: 'MultiLineString', coordinates: [] },
+};
+
+/** Au-delà, on ne dessine rien (la grille n'est de toute façon visible qu'en zoomant). */
+const MAX_LINES = 600;
+
+/**
+ * Lignes de la grille autour de la zone visible, avec une marge pour pouvoir
+ * glisser la carte sans voir le bord. Le reste de la France n'est pas dessiné :
+ * la grille est recalculée à chaque déplacement.
+ */
+export function gridAround([west, south, east, north]: LngLatBounds): GeoJSON.Feature<GeoJSON.MultiLineString> {
+  const marginLon = (east - west) * 0.75;
+  const marginLat = (north - south) * 0.75;
+  const b = FRANCE_BBOX;
+  const minLon = Math.max(west - marginLon, b.minLon);
+  const maxLon = Math.min(east + marginLon, b.maxLon);
+  const minLat = Math.max(south - marginLat, b.minLat);
+  const maxLat = Math.min(north + marginLat, b.maxLat);
+  if (minLon >= maxLon || minLat >= maxLat) return EMPTY_LINES;
+
+  const firstRow = Math.ceil(minLat / PARCEL_LAT);
+  const lastRow = Math.floor(maxLat / PARCEL_LAT);
+  const firstCol = Math.ceil(minLon / PARCEL_LON);
+  const lastCol = Math.floor(maxLon / PARCEL_LON);
+  if (lastRow - firstRow + lastCol - firstCol > MAX_LINES) return EMPTY_LINES;
 
   const lines: GeoJSON.Position[][] = [];
-  for (let r = firstRow; r <= lastRow; r++) lines.push([[west, r * PARCEL_LAT], [east, r * PARCEL_LAT]]);
-  for (let c = firstCol; c <= lastCol; c++) lines.push([[c * PARCEL_LON, south], [c * PARCEL_LON, north]]);
+  for (let r = firstRow; r <= lastRow; r++) lines.push([[minLon, r * PARCEL_LAT], [maxLon, r * PARCEL_LAT]]);
+  for (let c = firstCol; c <= lastCol; c++) lines.push([[c * PARCEL_LON, minLat], [c * PARCEL_LON, maxLat]]);
   return { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } };
 }
-
-export const GRID = buildGrid();

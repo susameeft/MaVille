@@ -5,7 +5,7 @@ Jeu mobile (Expo / React Native) : une carte de Paris découpée en parcelles à
 ## État actuel
 
 - Carte de Paris épurée (rues et noms) — MapLibre avec le fond libre OpenFreeMap (données OpenStreetMap), sans compte ni clé.
-- Paris découpé en parcelles d'environ 100 m × 100 m (grille visible quand on zoome) — `src/parcels.ts`.
+- Toute la France métropolitaine (Corse comprise) découpée en parcelles d'environ 100 m × 100 m ; la grille est dessinée autour de la zone visible quand on zoome — `src/parcels.ts`. Contour du pays : Natural Earth 1:10m (domaine public) — `src/france.ts`.
 - Toucher une parcelle : elle s'entoure et une bulle « Acheter » apparaît (pas de prix pour l'instant).
 - 3 boutons en bas : Carte, Mes parcelles, Boutique (les deux derniers ne font encore rien).
 

@@ -4,6 +4,7 @@ import {
   Layer,
   Map,
   type CameraRef,
+  type LngLatBounds,
   type PressEvent,
   type ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
@@ -16,17 +17,18 @@ import BuyBubble from './src/components/BuyBubble';
 import DropdownMenu, { type MenuItem } from './src/components/DropdownMenu';
 import TopBar, { TOP_BAR_HEIGHT } from './src/components/TopBar';
 import {
-  CAMERA_BOUNDS,
-  GRID,
   GRID_MIN_ZOOM,
   PARIS_CENTER,
+  START_BOUNDS,
   START_ZOOM,
+  gridAround,
   parcelAt,
   parcelFromId,
   parcelTop,
   parcelsToGeoJSON,
   type Parcel,
 } from './src/parcels';
+import { FRANCE_BORDER, FRANCE_CAMERA_BOUNDS, isNearFrance, OUTSIDE_FRANCE_MASK } from './src/france';
 import { colors } from './src/theme';
 
 /** Fond de carte libre et gratuit (OpenFreeMap, données OpenStreetMap), style épuré. */
@@ -58,6 +60,7 @@ function Screen() {
   const insets = useSafeAreaInsets();
   const camera = useRef<CameraRef>(null);
   const [zoom, setZoom] = useState(START_ZOOM);
+  const [viewBounds, setViewBounds] = useState<LngLatBounds>(START_BOUNDS);
   const [selected, setSelected] = useState<Parcel | null>(null);
   const [owned, setOwned] = useState<string[]>([]);
   // Pas encore de revenus : l'argent reste à 0 pour l'instant.
@@ -65,11 +68,13 @@ function Screen() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const zoomedOut = zoom < GRID_MIN_ZOOM;
+  const grid = useMemo(() => gridAround(viewBounds), [viewBounds]);
   const ownedShapes = useMemo(() => parcelsToGeoJSON(owned.map(parcelFromId)), [owned]);
   const selectedShape = useMemo(() => parcelsToGeoJSON(selected ? [selected] : []), [selected]);
 
   const onRegionDidChange = useCallback((e: NativeSyntheticEvent<ViewStateChangeEvent>) => {
     setZoom(e.nativeEvent.zoom);
+    setViewBounds(e.nativeEvent.bounds);
   }, []);
 
   const onMapPress = useCallback(
@@ -77,6 +82,7 @@ function Screen() {
       const point = e.nativeEvent.lngLat;
       // Trop dézoomé : on rapproche la carte de l'endroit touché au lieu de sélectionner.
       if (zoomedOut) {
+        if (!isNearFrance(point[0], point[1])) return;
         camera.current?.easeTo({ center: point, zoom: START_ZOOM, duration: 600 });
         return;
       }
@@ -114,17 +120,29 @@ function Screen() {
           <Camera
             ref={camera}
             initialViewState={{ center: PARIS_CENTER, zoom: START_ZOOM }}
-            minZoom={11}
+            minZoom={4.5}
             maxZoom={19}
-            maxBounds={CAMERA_BOUNDS}
+            maxBounds={FRANCE_CAMERA_BOUNDS}
           />
 
-          <GeoJSONSource id="grid" data={GRID}>
+          <GeoJSONSource id="grid" data={grid}>
             <Layer
               type="line"
               id="grid-lines"
               minzoom={GRID_MIN_ZOOM}
               paint={{ 'line-color': colors.grid, 'line-width': 1 }}
+            />
+          </GeoJSONSource>
+
+          {/* Voile gris hors de France (il recouvre aussi la grille qui déborde). */}
+          <GeoJSONSource id="outside-france" data={OUTSIDE_FRANCE_MASK}>
+            <Layer type="fill" id="outside-france-fill" paint={{ 'fill-color': '#DEDAD0', 'fill-opacity': 0.75 }} />
+          </GeoJSONSource>
+          <GeoJSONSource id="france-border" data={FRANCE_BORDER}>
+            <Layer
+              type="line"
+              id="france-border-line"
+              paint={{ 'line-color': colors.accentDark, 'line-width': 1.5, 'line-opacity': 0.6 }}
             />
           </GeoJSONSource>
 
