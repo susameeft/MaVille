@@ -1,0 +1,15 @@
+export const colors = {
+  background: '#F4EFE3',
+  card: '#FFFDF8',
+  ink: '#2E3A2F',
+  muted: '#7A8072',
+  line: '#E4DCCB',
+  freeTile: '#EFE8D8',
+  lockedTile: '#E6E1D6',
+  gold: '#E2A72E',
+  goldDark: '#B98318',
+  green: '#3F8F55',
+  greenDark: '#2F7042',
+  boost: '#7B5CD6',
+  danger: '#C8553D',
+};

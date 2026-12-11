@@ -1,22 +1,20 @@
-# Ma Ville
+# Mes Terres
 
-Jeu mobile de gestion de ville en 3D (vue isométrique), inspiré du principe « un clic = un habitant ».
+Jeu mobile de gestion (Expo / React Native) : on achète des parcelles de terrain qui rapportent des pièces chaque seconde. Plus on a de terrains, plus on gagne. Aucun argent réel.
 
-## Lancer le jeu
+## Contenu de la version actuelle
 
-Ouvrir `index.html` dans un navigateur récent (connexion Internet nécessaire : Three.js et la police Fredoka sont chargés depuis un CDN).
+- 5 zones (Prairie, Champs, Forêt, Lac, Montagne) de 6 parcelles ; chaque parcelle achetée rend la suivante 25 % plus chère.
+- Une zone se débloque quand on possède 3 parcelles de la précédente.
+- Revenus en continu, gains hors ligne (jusqu'à 4 h), sauvegarde automatique sur le téléphone.
+- Pubs **simulées** : pièces gratuites (3 min de revenus) et revenus x2 pendant 5 min (cumulable jusqu'à 30 min), délai de 30 s entre deux pubs ; doubler les gains hors ligne.
+- Appui long sur « MES TERRES » : recommencer la partie (pour les tests).
 
-## Principe
+Tous les réglages d'équilibrage sont dans `src/game.ts`.
 
-- Toucher la carte : +1 habitant disponible.
-- Construire une maison occupe des habitants disponibles ; les maisons rapportent de l'argent (par minute, y compris hors ligne, plafonné à 12 h).
-- Maisons améliorables jusqu'au niveau 5, uniquement sur les terrains au bord d'une route ; le cœur des pâtés devient des parcs.
-- Améliorations : Eau, Électricité, Tourisme, Transports, Logistique, routes (terre → goudron → avenue), aéroport (bâtiment spécial).
-- Chantiers avec minuteur (2 emplacements), accélérables par une pub (simulée) ou des diamants, gratuits sous 5 min (7 avec Logistique).
-- Niveau de compte avec expérience, diamants gagnés à chaque niveau, boutique (packs gratuits en version de test).
-- Carte unique par joueur (graine aléatoire), cycle jour/nuit et pluie aléatoire.
+## Développement
 
-## État
-
-Prototype en un seul fichier (`index.html`), sauvegarde dans le navigateur (`localStorage`).
-Prochaines étapes envisagées : découpage en modules TypeScript, serveur (Supabase), appli Android/iOS (Capacitor).
+```bash
+npm install
+npx expo start
+```
