@@ -13,7 +13,8 @@ import { StyleSheet, Text, View, type NativeSyntheticEvent } from 'react-native'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import BottomBar, { type BarButton } from './src/components/BottomBar';
 import BuyBubble from './src/components/BuyBubble';
-import MoneyBadge from './src/components/MoneyBadge';
+import DropdownMenu, { type MenuItem } from './src/components/DropdownMenu';
+import TopBar, { TOP_BAR_HEIGHT } from './src/components/TopBar';
 import {
   CAMERA_BOUNDS,
   GRID,
@@ -37,6 +38,13 @@ const BUTTONS: BarButton[] = [
   { key: 'shop', label: 'Boutique', icon: 'storefront' },
 ];
 
+// Entrées du menu : elles ne mènent encore nulle part.
+const MENU_ITEMS: MenuItem[] = [
+  { key: 'settings', label: 'Paramètres', icon: 'settings-outline' },
+  { key: 'help', label: 'Comment jouer', icon: 'help-circle-outline' },
+  { key: 'about', label: 'À propos', icon: 'information-circle-outline' },
+];
+
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -54,6 +62,7 @@ function Screen() {
   const [owned, setOwned] = useState<string[]>([]);
   // Pas encore de revenus : l'argent reste à 0 pour l'instant.
   const [money] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const zoomedOut = zoom < GRID_MIN_ZOOM;
   const ownedShapes = useMemo(() => parcelsToGeoJSON(owned.map(parcelFromId)), [owned]);
@@ -90,6 +99,7 @@ function Screen() {
 
   return (
     <View style={styles.screen}>
+      <TopBar money={money} topInset={insets.top} onMenu={() => setMenuOpen(true)} />
       <View style={styles.mapWrap}>
         <Map
           style={StyleSheet.absoluteFill}
@@ -98,7 +108,6 @@ function Screen() {
           touchPitch={false}
           compass={false}
           logo={false}
-          contentInset={{ top: insets.top, right: 0, bottom: 0, left: 0 }}
           onRegionDidChange={onRegionDidChange}
           onPress={onMapPress}
         >
@@ -132,16 +141,22 @@ function Screen() {
           {selected && <BuyBubble key={selected.id} lngLat={parcelTop(selected)} onBuy={onBuy} />}
         </Map>
 
-        <MoneyBadge amount={money} top={insets.top + 12} />
-
         {zoomedOut && (
-          <View style={[styles.hint, { top: insets.top + 64 }]} pointerEvents="none">
+          <View style={[styles.hint, { top: 12 }]} pointerEvents="none">
             <Text style={styles.hintText}>Zoome pour voir les parcelles</Text>
           </View>
         )}
       </View>
 
       <BottomBar buttons={BUTTONS} active="map" bottomInset={insets.bottom} onPress={() => {}} />
+
+      <DropdownMenu
+        visible={menuOpen}
+        top={insets.top + TOP_BAR_HEIGHT - 4}
+        items={MENU_ITEMS}
+        onSelect={() => {}}
+        onClose={() => setMenuOpen(false)}
+      />
     </View>
   );
 }
