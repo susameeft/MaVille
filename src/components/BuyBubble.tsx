@@ -1,31 +1,23 @@
-import { useEffect, useState } from 'react';
+import { ViewAnnotation, type LngLat } from '@maplibre/maplibre-react-native';
 import { StyleSheet, Text, View } from 'react-native';
-import { Marker, type LatLng } from 'react-native-maps';
 import { colors } from '../theme';
 
 interface Props {
-  coordinate: LatLng;
+  lngLat: LngLat;
   onBuy: () => void;
 }
 
 /** Bulle « Acheter » posée au-dessus de la parcelle sélectionnée. */
-export default function BuyBubble({ coordinate, onBuy }: Props) {
-  // Sur Android, le marqueur est figé en image : on le laisse se dessiner, puis on fige pour la fluidité.
-  const [tracks, setTracks] = useState(true);
-  useEffect(() => {
-    const id = setTimeout(() => setTracks(false), 400);
-    return () => clearTimeout(id);
-  }, []);
-
+export default function BuyBubble({ lngLat, onBuy }: Props) {
   return (
-    <Marker coordinate={coordinate} anchor={{ x: 0.5, y: 1 }} onPress={onBuy} tracksViewChanges={tracks}>
+    <ViewAnnotation id="buy-bubble" lngLat={lngLat} anchor="bottom" onPress={onBuy}>
       <View style={styles.wrap}>
         <View style={styles.bubble}>
           <Text style={styles.text}>Acheter</Text>
         </View>
         <View style={styles.arrow} />
       </View>
-    </Marker>
+    </ViewAnnotation>
   );
 }
 

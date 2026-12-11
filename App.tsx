@@ -1,22 +1,34 @@
+import {
+  Camera,
+  GeoJSONSource,
+  Layer,
+  Map,
+  type CameraRef,
+  type PressEvent,
+  type ViewStateChangeEvent,
+} from '@maplibre/maplibre-react-native';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useMemo, useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
-import MapView, { Polygon, Polyline, PROVIDER_GOOGLE, type MapPressEvent, type Region } from 'react-native-maps';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, View, type NativeSyntheticEvent } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import BottomBar, { type BarButton } from './src/components/BottomBar';
 import BuyBubble from './src/components/BuyBubble';
-import { mapStyle } from './src/mapStyle';
 import {
-  MAX_GRID_LAT_DELTA,
+  CAMERA_BOUNDS,
+  GRID,
+  GRID_MIN_ZOOM,
   PARIS_CENTER,
-  gridLines,
+  START_ZOOM,
   parcelAt,
-  parcelCorners,
   parcelFromId,
   parcelTop,
+  parcelsToGeoJSON,
   type Parcel,
 } from './src/parcels';
 import { colors } from './src/theme';
+
+/** Fond de carte libre et gratuit (OpenFreeMap, données OpenStreetMap), style épuré. */
+const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
 const BUTTONS: BarButton[] = [
   { key: 'map', label: 'Carte', icon: 'map' },
@@ -35,17 +47,28 @@ export default function App() {
 
 function Screen() {
   const insets = useSafeAreaInsets();
-  const [region, setRegion] = useState<Region>(PARIS_CENTER);
+  const camera = useRef<CameraRef>(null);
+  const [zoom, setZoom] = useState(START_ZOOM);
   const [selected, setSelected] = useState<Parcel | null>(null);
   const [owned, setOwned] = useState<string[]>([]);
 
-  const lines = useMemo(() => gridLines(region), [region]);
-  const zoomedOut = region.latitudeDelta > MAX_GRID_LAT_DELTA;
+  const zoomedOut = zoom < GRID_MIN_ZOOM;
+  const ownedShapes = useMemo(() => parcelsToGeoJSON(owned.map(parcelFromId)), [owned]);
+  const selectedShape = useMemo(() => parcelsToGeoJSON(selected ? [selected] : []), [selected]);
+
+  const onRegionDidChange = useCallback((e: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+    setZoom(e.nativeEvent.zoom);
+  }, []);
 
   const onMapPress = useCallback(
-    (e: MapPressEvent) => {
-      if (zoomedOut) return;
-      const parcel = parcelAt(e.nativeEvent.coordinate);
+    (e: NativeSyntheticEvent<PressEvent>) => {
+      const point = e.nativeEvent.lngLat;
+      // Trop dézoomé : on rapproche la carte de l'endroit touché au lieu de sélectionner.
+      if (zoomedOut) {
+        camera.current?.easeTo({ center: point, zoom: START_ZOOM, duration: 600 });
+        return;
+      }
+      const parcel = parcelAt(point);
       if (!parcel || owned.includes(parcel.id) || parcel.id === selected?.id) {
         setSelected(null);
         return;
@@ -65,47 +88,46 @@ function Screen() {
   return (
     <View style={styles.screen}>
       <View style={styles.mapWrap}>
-        <MapView
+        <Map
           style={StyleSheet.absoluteFill}
-          provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
-          initialRegion={PARIS_CENTER}
-          customMapStyle={mapStyle}
-          minZoomLevel={11}
-          maxZoomLevel={19}
-          showsPointsOfInterests={false}
-          showsBuildings={false}
-          showsIndoors={false}
-          showsTraffic={false}
-          showsCompass={false}
-          toolbarEnabled={false}
-          rotateEnabled={false}
-          pitchEnabled={false}
-          mapPadding={{ top: insets.top, right: 0, bottom: 0, left: 0 }}
-          onRegionChangeComplete={setRegion}
+          mapStyle={MAP_STYLE_URL}
+          touchRotate={false}
+          touchPitch={false}
+          compass={false}
+          logo={false}
+          contentInset={{ top: insets.top, right: 0, bottom: 0, left: 0 }}
+          onRegionDidChange={onRegionDidChange}
           onPress={onMapPress}
         >
-          {lines.map((line) => (
-            <Polyline key={line.key} coordinates={line.coordinates} strokeColor={colors.grid} strokeWidth={1} />
-          ))}
-          {owned.map((id) => (
-            <Polygon
-              key={id}
-              coordinates={parcelCorners(parcelFromId(id))}
-              fillColor={colors.ownedFill}
-              strokeColor={colors.accentDark}
-              strokeWidth={2}
+          <Camera
+            ref={camera}
+            initialViewState={{ center: PARIS_CENTER, zoom: START_ZOOM }}
+            minZoom={11}
+            maxZoom={19}
+            maxBounds={CAMERA_BOUNDS}
+          />
+
+          <GeoJSONSource id="grid" data={GRID}>
+            <Layer
+              type="line"
+              id="grid-lines"
+              minzoom={GRID_MIN_ZOOM}
+              paint={{ 'line-color': colors.grid, 'line-width': 1 }}
             />
-          ))}
-          {selected && (
-            <Polygon
-              coordinates={parcelCorners(selected)}
-              fillColor={colors.selectedFill}
-              strokeColor={colors.accent}
-              strokeWidth={3}
-            />
-          )}
-          {selected && <BuyBubble key={selected.id} coordinate={parcelTop(selected)} onBuy={onBuy} />}
-        </MapView>
+          </GeoJSONSource>
+
+          <GeoJSONSource id="owned" data={ownedShapes}>
+            <Layer type="fill" id="owned-fill" paint={{ 'fill-color': colors.accent, 'fill-opacity': 0.5 }} />
+            <Layer type="line" id="owned-line" paint={{ 'line-color': colors.accentDark, 'line-width': 2 }} />
+          </GeoJSONSource>
+
+          <GeoJSONSource id="selected" data={selectedShape}>
+            <Layer type="fill" id="selected-fill" paint={{ 'fill-color': colors.accent, 'fill-opacity': 0.25 }} />
+            <Layer type="line" id="selected-line" paint={{ 'line-color': colors.accent, 'line-width': 3 }} />
+          </GeoJSONSource>
+
+          {selected && <BuyBubble key={selected.id} lngLat={parcelTop(selected)} onBuy={onBuy} />}
+        </Map>
 
         {zoomedOut && (
           <View style={[styles.hint, { top: insets.top + 12 }]} pointerEvents="none">

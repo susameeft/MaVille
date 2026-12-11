@@ -22,6 +22,22 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "backgroundColor": "#F4EFE3"
+    "backgroundColor": "#F4EFE3",
+    "owner": "susame",
+    "plugins": [
+      "@maplibre/maplibre-react-native",
+      "expo-updates"
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "d400a804-355b-4d82-a2b9-f6d02e431c72"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d400a804-355b-4d82-a2b9-f6d02e431c72"
+    }
   }
 }
