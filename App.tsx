@@ -13,6 +13,7 @@ import { StyleSheet, Text, View, type NativeSyntheticEvent } from 'react-native'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import BottomBar, { type BarButton } from './src/components/BottomBar';
 import BuyBubble from './src/components/BuyBubble';
+import MoneyBadge from './src/components/MoneyBadge';
 import {
   CAMERA_BOUNDS,
   GRID,
@@ -31,8 +32,8 @@ import { colors } from './src/theme';
 const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
 const BUTTONS: BarButton[] = [
-  { key: 'map', label: 'Carte', icon: 'map' },
   { key: 'parcels', label: 'Mes parcelles', icon: 'grid' },
+  { key: 'map', label: 'Carte', icon: 'map' },
   { key: 'shop', label: 'Boutique', icon: 'storefront' },
 ];
 
@@ -51,6 +52,8 @@ function Screen() {
   const [zoom, setZoom] = useState(START_ZOOM);
   const [selected, setSelected] = useState<Parcel | null>(null);
   const [owned, setOwned] = useState<string[]>([]);
+  // Pas encore de revenus : l'argent reste à 0 pour l'instant.
+  const [money] = useState(0);
 
   const zoomedOut = zoom < GRID_MIN_ZOOM;
   const ownedShapes = useMemo(() => parcelsToGeoJSON(owned.map(parcelFromId)), [owned]);
@@ -129,8 +132,10 @@ function Screen() {
           {selected && <BuyBubble key={selected.id} lngLat={parcelTop(selected)} onBuy={onBuy} />}
         </Map>
 
+        <MoneyBadge amount={money} top={insets.top + 12} />
+
         {zoomedOut && (
-          <View style={[styles.hint, { top: insets.top + 12 }]} pointerEvents="none">
+          <View style={[styles.hint, { top: insets.top + 64 }]} pointerEvents="none">
             <Text style={styles.hintText}>Zoome pour voir les parcelles</Text>
           </View>
         )}
