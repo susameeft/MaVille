@@ -17,7 +17,7 @@ interface Props {
 export default function MoneyBadge({ amount, top }: Props) {
   return (
     <View style={[styles.badge, { top }]} pointerEvents="none">
-      <Text style={styles.coin}>🪙</Text>
+      <Text style={styles.coin}>💵</Text>
       <Text style={styles.amount} numberOfLines={1}>
         {formatMoney(amount)}
       </Text>
@@ -33,9 +33,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.card,
     borderRadius: 999,
-    paddingLeft: 10,
-    paddingRight: 16,
-    paddingVertical: 7,
+    paddingLeft: 9,
+    paddingRight: 12,
+    paddingVertical: 5,
     borderWidth: 1,
     borderColor: colors.line,
     shadowColor: '#000',
@@ -44,6 +44,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 4,
   },
-  coin: { fontSize: 20, marginRight: 6 },
-  amount: { fontSize: 18, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
+  coin: { fontSize: 15, marginRight: 5 },
+  amount: { fontSize: 14, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
 });
