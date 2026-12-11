@@ -1,118 +1,134 @@
 import { StatusBar } from 'expo-status-bar';
-import { useCallback } from 'react';
-import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import MapView, { Polygon, Polyline, PROVIDER_GOOGLE, type MapPressEvent, type Region } from 'react-native-maps';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import AdBar from './src/components/AdBar';
-import AdModal from './src/components/AdModal';
-import Header from './src/components/Header';
-import OfflineModal from './src/components/OfflineModal';
-import ZoneCard from './src/components/ZoneCard';
-import { ZONES, adCoinsReward, baseIncome, isZoneUnlocked, multiplier, ownedCount, parcelPrice } from './src/game';
-import { formatMoney } from './src/format';
+import BottomBar, { type BarButton } from './src/components/BottomBar';
+import BuyBubble from './src/components/BuyBubble';
+import { mapStyle } from './src/mapStyle';
+import {
+  MAX_GRID_LAT_DELTA,
+  PARIS_CENTER,
+  gridLines,
+  parcelAt,
+  parcelCorners,
+  parcelFromId,
+  parcelTop,
+  type Parcel,
+} from './src/parcels';
 import { colors } from './src/theme';
-import { useGame } from './src/useGame';
+
+const BUTTONS: BarButton[] = [
+  { key: 'map', label: 'Carte', icon: 'map' },
+  { key: 'parcels', label: 'Mes parcelles', icon: 'grid' },
+  { key: 'shop', label: 'Boutique', icon: 'storefront' },
+];
 
 export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <Game />
+      <Screen />
     </SafeAreaProvider>
   );
 }
 
-function Game() {
+function Screen() {
   const insets = useSafeAreaInsets();
-  const { state, loaded, now, offline, currentAd, buy, openAd, closeAd, rewardAd, dismissOffline, reset } = useGame();
+  const [region, setRegion] = useState<Region>(PARIS_CENTER);
+  const [selected, setSelected] = useState<Parcel | null>(null);
+  const [owned, setOwned] = useState<string[]>([]);
 
-  const confirmReset = useCallback(() => {
-    const message = 'Tout recommencer depuis le début ? Ta partie sera effacée.';
-    if (Platform.OS === 'web') {
-      // eslint-disable-next-line no-alert
-      if (window.confirm(message)) reset();
-      return;
-    }
-    Alert.alert('Recommencer', message, [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Effacer', style: 'destructive', onPress: reset },
-    ]);
-  }, [reset]);
+  const lines = useMemo(() => gridLines(region), [region]);
+  const zoomedOut = region.latitudeDelta > MAX_GRID_LAT_DELTA;
 
-  const openCoinsAd = useCallback(() => openAd('coins'), [openAd]);
-  const openBoostAd = useCallback(() => openAd('boost'), [openAd]);
-  const openOfflineAd = useCallback(() => openAd('offline'), [openAd]);
+  const onMapPress = useCallback(
+    (e: MapPressEvent) => {
+      if (zoomedOut) return;
+      const parcel = parcelAt(e.nativeEvent.coordinate);
+      if (!parcel || owned.includes(parcel.id) || parcel.id === selected?.id) {
+        setSelected(null);
+        return;
+      }
+      setSelected(parcel);
+    },
+    [zoomedOut, owned, selected],
+  );
 
-  if (!loaded) {
-    return (
-      <View style={[styles.screen, styles.center]}>
-        <ActivityIndicator color={colors.green} size="large" />
-      </View>
-    );
-  }
-
-  const income = baseIncome(state);
-  const coinsReward = adCoinsReward(state);
-  const rewardLabel =
-    currentAd === 'coins'
-      ? `🪙 ${formatMoney(coinsReward)}`
-      : currentAd === 'boost'
-        ? '⚡ Revenus x2'
-        : `🪙 ${formatMoney(offline?.earned ?? 0)}`;
-
-  // On n'affiche que la première zone verrouillée : les suivantes restent une surprise.
-  const firstLocked = ZONES.findIndex((_, i) => !isZoneUnlocked(state, i));
-  const visibleZones = firstLocked === -1 ? ZONES : ZONES.slice(0, firstLocked + 1);
+  // Pas de prix pour l'instant : la parcelle passe simplement en « possédée ».
+  const onBuy = useCallback(() => {
+    if (!selected) return;
+    setOwned((list) => [...list, selected.id]);
+    setSelected(null);
+  }, [selected]);
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <Header
-        money={state.money}
-        incomePerSec={income * multiplier(state, now)}
-        boostLeftMs={Math.max(0, state.boostUntil - now)}
-        onLongPressTitle={confirmReset}
-      />
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {visibleZones.map((zone, i) => {
-          const count = ownedCount(state, zone.id);
-          const price = parcelPrice(zone, count);
-          const previous = i > 0 ? ZONES[i - 1] : undefined;
-          return (
-            <ZoneCard
-              key={zone.id}
-              zone={zone}
-              owned={state.owned[zone.id]}
-              price={price}
-              affordable={state.money >= price}
-              unlocked={isZoneUnlocked(state, i)}
-              previousZone={previous}
-              previousCount={previous ? ownedCount(state, previous.id) : 0}
-              onBuy={buy}
+    <View style={styles.screen}>
+      <View style={styles.mapWrap}>
+        <MapView
+          style={StyleSheet.absoluteFill}
+          provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+          initialRegion={PARIS_CENTER}
+          customMapStyle={mapStyle}
+          minZoomLevel={11}
+          maxZoomLevel={19}
+          showsPointsOfInterests={false}
+          showsBuildings={false}
+          showsIndoors={false}
+          showsTraffic={false}
+          showsCompass={false}
+          toolbarEnabled={false}
+          rotateEnabled={false}
+          pitchEnabled={false}
+          mapPadding={{ top: insets.top, right: 0, bottom: 0, left: 0 }}
+          onRegionChangeComplete={setRegion}
+          onPress={onMapPress}
+        >
+          {lines.map((line) => (
+            <Polyline key={line.key} coordinates={line.coordinates} strokeColor={colors.grid} strokeWidth={1} />
+          ))}
+          {owned.map((id) => (
+            <Polygon
+              key={id}
+              coordinates={parcelCorners(parcelFromId(id))}
+              fillColor={colors.ownedFill}
+              strokeColor={colors.accentDark}
+              strokeWidth={2}
             />
-          );
-        })}
-        {firstLocked !== -1 && firstLocked < ZONES.length - 1 && (
-          <Text style={styles.more}>D'autres terres t'attendent plus loin…</Text>
+          ))}
+          {selected && (
+            <Polygon
+              coordinates={parcelCorners(selected)}
+              fillColor={colors.selectedFill}
+              strokeColor={colors.accent}
+              strokeWidth={3}
+            />
+          )}
+          {selected && <BuyBubble key={selected.id} coordinate={parcelTop(selected)} onBuy={onBuy} />}
+        </MapView>
+
+        {zoomedOut && (
+          <View style={[styles.hint, { top: insets.top + 12 }]} pointerEvents="none">
+            <Text style={styles.hintText}>Zoome pour voir les parcelles</Text>
+          </View>
         )}
-      </ScrollView>
-      <View style={{ paddingBottom: Math.max(insets.bottom, 12), backgroundColor: colors.background }}>
-        <AdBar
-          coinsReward={coinsReward}
-          coinsCooldownS={Math.ceil(Math.max(0, state.cooldowns.coins - now) / 1000)}
-          boostCooldownS={Math.ceil(Math.max(0, state.cooldowns.boost - now) / 1000)}
-          onCoins={openCoinsAd}
-          onBoost={openBoostAd}
-        />
       </View>
-      <OfflineModal report={offline} visible={!currentAd} onOk={dismissOffline} onDouble={openOfflineAd} />
-      <AdModal visible={!!currentAd} rewardLabel={rewardLabel} onReward={rewardAd} onClose={closeAd} />
+
+      <BottomBar buttons={BUTTONS} active="map" bottomInset={insets.bottom} onPress={() => {}} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  center: { alignItems: 'center', justifyContent: 'center' },
-  scroll: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingBottom: 24, width: '100%', maxWidth: 560, alignSelf: 'center' },
-  more: { textAlign: 'center', color: colors.muted, fontStyle: 'italic', marginTop: 4, marginBottom: 8 },
+  mapWrap: { flex: 1 },
+  hint: {
+    position: 'absolute',
+    alignSelf: 'center',
+    backgroundColor: 'rgba(46, 58, 47, 0.85)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  hintText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
 });

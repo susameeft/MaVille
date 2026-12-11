@@ -1,16 +1,13 @@
 # Mes Terres
 
-Jeu mobile de gestion (Expo / React Native) : on achète des parcelles de terrain qui rapportent des pièces chaque seconde. Plus on a de terrains, plus on gagne. Aucun argent réel.
+Jeu mobile (Expo / React Native) : une carte de Paris découpée en parcelles à acheter. Aucun argent réel.
 
-## Contenu de la version actuelle
+## État actuel
 
-- 5 zones (Prairie, Champs, Forêt, Lac, Montagne) de 6 parcelles ; chaque parcelle achetée rend la suivante 25 % plus chère.
-- Une zone se débloque quand on possède 3 parcelles de la précédente.
-- Revenus en continu, gains hors ligne (jusqu'à 4 h), sauvegarde automatique sur le téléphone.
-- Pubs **simulées** : pièces gratuites (3 min de revenus) et revenus x2 pendant 5 min (cumulable jusqu'à 30 min), délai de 30 s entre deux pubs ; doubler les gains hors ligne.
-- Appui long sur « MES TERRES » : recommencer la partie (pour les tests).
-
-Tous les réglages d'équilibrage sont dans `src/game.ts`.
+- Carte de Paris épurée (rues et noms, sans commerces ni transports) — `react-native-maps`.
+- Paris découpé en parcelles d'environ 100 m × 100 m (grille visible quand on zoome) — `src/parcels.ts`.
+- Toucher une parcelle : elle s'entoure et une bulle « Acheter » apparaît (pas de prix pour l'instant).
+- 3 boutons en bas : Carte, Mes parcelles, Boutique (les deux derniers ne font encore rien).
 
 ## Développement
 
